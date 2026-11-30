@@ -18,12 +18,12 @@
     "three": "0.170.0"
   },
   "devDependencies": {
-    "@playwright/test": "1.49.1",
+    "@playwright/test": "1.65.1",
     "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^22.10.0",
     "@types/three": "0.170.0",
     "typescript": "^5.7.2",
     "vite": "^6.0.7",
-    "vitest": "^3.0.0"
+    "vitest": "^5.1.2"
   }
 }
