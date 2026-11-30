@@ -1,6 +1,6 @@
 // Generated at build time.
-const VERSION = "ad7168a31e6a";
-const FILES = ["./","assets/index-Bv0Aavuj.js","assets/index-mmOgTzZ-.css","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon.svg","index.html","manifest.webmanifest"];
+const VERSION = "e94189b41f96";
+const FILES = ["./","assets/index-BeFRmQnU.css","assets/index-D5ZkVsmm.js","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon.svg","index.html","manifest.webmanifest"];
 const SCOPE = new URL(self.registration.scope);
 const CACHE = 'jurassic-sub:' + SCOPE.pathname + ':' + VERSION;
 const STAGE = SCOPE.pathname + 'stage/';
