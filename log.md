@@ -7,3 +7,5 @@
 
 2026-11-30 - 0.05FTE:
 - diagnosed red CI (stale dependabot PRs), bumped GitHub Actions to latest majors (PR #5)
+- flaky e2e: sub sinks to cruise height during identify test; park at cruise height
+- merged deps (playwright 1.65.1, vitest 5), closed dependabot PRs, npm audit clean
