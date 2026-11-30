@@ -16,8 +16,8 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-    <script type="module" crossorigin src="./assets/index-D5ZkVsmm.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BeFRmQnU.css">
+    <script type="module" crossorigin src="./assets/index-CUT8CiLx.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-i_Aq9LOX.css">
   </head>
   <body>
     <canvas id="scene"></canvas>
@@ -29,7 +29,18 @@
       <button id="mute" aria-label="Sound on or off">🔊</button>
       <button id="map" aria-label="Choose where to dive">🗺️</button>
       <div id="dash">
-        <div class="dials"><i></i><i></i><i></i></div>
+        <div class="dials">
+          <i class="compass" title="Compass"><b class="rose"><b class="needle"></b><span>N</span></b></i>
+          <i class="tilt" title="Tilt">
+            <svg viewBox="-50 -50 100 100" aria-hidden="true">
+              <rect x="-6" y="-26" width="16" height="14" rx="4" fill="#ff6b6b" />
+              <ellipse cx="0" cy="0" rx="34" ry="17" fill="#ffd23f" />
+              <circle cx="16" cy="-2" r="7" fill="#bfefff" />
+              <path d="M-34 0 L-44 -10 L-44 10 Z" fill="#ff6b6b" />
+            </svg>
+          </i>
+          <i class="meter" title="What's happening"><span id="meter"></span></i>
+        </div>
         <button id="screen" aria-label="Tell me more" disabled>
           <div id="sonar"><i class="sweep"></i></div>
           <img id="screen-img" alt="" />
