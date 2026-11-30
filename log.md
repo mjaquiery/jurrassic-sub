@@ -10,3 +10,5 @@
 - flaky e2e: sub sinks to cruise height during identify test; park at cruise height
 - merged deps (playwright 1.65.1, vitest 5), closed dependabot PRs, npm audit clean
 - feedback round: 16-sided boundary wall (nearest two sides only), no 🚧/1 m kid, sub sinks to 1.8 m and drifts back, edge-of-screen touches turn on the spot, round radar with big-animal blips, bigger zones (r 125), merged Clay Bay + Coral Garden, new Shell Shallows zone (Hybodus, Lepidotes, Devil's Toenail, Sea Urchin)
+- slower drift/sink (2.5 m cruise), speed + depth gauges, creatures notice food below them and dive for it (plant nibbling ~10-30x more often)
+- borderless wrap-around world: 250 m repeating tile with seamless floor, creatures shown at nearest copy

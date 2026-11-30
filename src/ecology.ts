@@ -2,16 +2,19 @@ import * as THREE from 'three';
 import type { Sound } from './audio';
 import type { Creature } from './creatures';
 import type { Fx } from './fx';
-import { resolveCatch } from './logic';
+import { resolveCatch, wrapDelta } from './logic';
 
 const frustum = new THREE.Frustum();
 const m = new THREE.Matrix4();
 const ball = new THREE.Sphere();
 const tmp = new THREE.Vector3();
 
-/** How far an animal notices food or prey: three body lengths, so nothing hunts from across the map. */
-const sense = (a: Creature) => Math.max(6, a.sp.length * 3);
-const reach = (a: Creature, b: Creature) => a.radius * 0.6 + b.radius * 0.4 + 0.6;
+/** How far an animal notices food or prey: three body lengths (at least 10 m), so nothing hunts from across the map. */
+const sense = (a: Creature) => Math.max(10, a.sp.length * 3);
+const reach = (a: Creature, b: Creature) => a.radius * 0.6 + b.radius * 0.4 + 1;
+/** Distance for noticing things: height differences count half, so animals spot food on the floor below them. */
+const gap = (a: Creature, b: Creature) =>
+  Math.hypot(a.position.x - b.position.x, (a.position.y - b.position.y) * 0.5, a.position.z - b.position.z);
 const eats = (a: Creature, b: Creature) => a.sp.eats?.includes(b.sp.id) ?? false;
 
 /**
@@ -50,7 +53,7 @@ export class Ecology {
       if (a.flora) continue;
       if (a.mood === 'hunt' || a.mood === 'graze') {
         const b = a.target;
-        if (!b || a.position.distanceTo(b.position) > sense(a) * 1.8) a.target = null;
+        if (!b || gap(a, b) > sense(a) * 1.8) a.target = null;
         else if (a.mood === 'hunt' && !b.flora && !eats(b, a)) b.scare(a);
         continue;
       }
@@ -59,7 +62,7 @@ export class Ecology {
       let bestD = sense(a);
       for (const b of this.things) {
         if (b === a || !eats(a, b)) continue;
-        const d = a.position.distanceTo(b.position) - b.radius;
+        const d = gap(a, b) - b.radius;
         if (d < bestD) [best, bestD] = [b, d];
       }
       if (!best) continue;
@@ -120,7 +123,8 @@ export class Ecology {
     let far: [number, number] | null = null;
     let farD = -1;
     for (let i = 0; i < 24; i++) {
-      const spot = c.randomSpot();
+      const [sx, sz] = c.randomSpot();
+      const spot: [number, number] = [this.ear.position.x + wrapDelta(sx - this.ear.position.x), this.ear.position.z + wrapDelta(sz - this.ear.position.z)];
       ball.set(tmp.set(spot[0], -24, spot[1]), c.radius + 20);
       const d = tmp.distanceTo(this.ear.position);
       if (d > 30 && !frustum.intersectsSphere(ball)) {

@@ -4,7 +4,7 @@ import { Sound } from './audio';
 import { spawnCreatures, type Creature } from './creatures';
 import { Ecology } from './ecology';
 import { Fx } from './fx';
-import { bounceYaw, CRUISE_ABOVE_FLOOR, pickTarget, steerInput, seabedY, SURFACE_Y, WORLD_RADIUS, type Candidate } from './logic';
+import { CRUISE_ABOVE_FLOOR, pickTarget, steerInput, seabedY, SURFACE_Y, wrapDelta, type Candidate } from './logic';
 import { renderPortrait } from './portrait';
 import { REGIONS, type Region } from './regions';
 import { MUSEUM, SPECIES, dietLines, type Species } from './species';
@@ -82,7 +82,7 @@ scene.add(sub);
 const subState = { yaw: Math.PI / 2, pitch: 0, speed: 0, roll: 0 };
 sub.position.set(0, -30, 0);
 const MAX_SPEED = 7;
-const DRIFT_SPEED = -0.6;
+const DRIFT_SPEED = -0.2;
 
 // ---- regions -------------------------------------------------------------------
 let world: World | undefined;
@@ -266,10 +266,21 @@ function updateRadar() {
   }
 }
 
+// ---- dashboard gauges: speed (forward up, backward down) and depth ----------------
+const [speedGauge, depthGauge] = document.querySelectorAll<HTMLElement>('.levers i');
+function updateGauges() {
+  const s = subState.speed;
+  // Backwards drift is slow, so its half of the gauge is scaled up to stay visible.
+  const v = s >= 0 ? 0.5 - (0.5 * s) / MAX_SPEED : 0.5 + Math.min(0.5, -s);
+  speedGauge.style.setProperty('--v', v.toFixed(3));
+  const floor = seabedY(sub.position.x, sub.position.z);
+  // The sand strip fills the bottom 15% of the track, so the floor sits at 0.85.
+  depthGauge.style.setProperty('--v', ((0.85 * (SURFACE_Y - sub.position.y)) / (SURFACE_Y - floor)).toFixed(3));
+}
+
 // ---- main loop -----------------------------------------------------------------
 const fwd = new THREE.Vector3();
 const want = new THREE.Vector3();
-let nextEdgeBump = 0;
 const nextPaint = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
 let lookDown = 0;
 let last = performance.now();
@@ -290,25 +301,11 @@ function stepSub(dt: number) {
     s.pitch *= Math.exp(-0.4 * dt);
     s.roll *= Math.exp(-3 * dt);
     const cruise = seabedY(sub.position.x, sub.position.z) + CRUISE_ABOVE_FLOOR;
-    sub.position.y += (cruise - sub.position.y) * Math.min(1, dt * 0.25);
+    sub.position.y += (cruise - sub.position.y) * Math.min(1, dt * 0.05);
   }
   fwd.set(Math.cos(s.pitch) * Math.cos(s.yaw), Math.sin(s.pitch), -Math.cos(s.pitch) * Math.sin(s.yaw));
   sub.position.addScaledVector(fwd, s.speed * dt);
   sub.position.y = THREE.MathUtils.clamp(sub.position.y, seabedY(sub.position.x, sub.position.z) + 1.2, SURFACE_Y);
-  const r = Math.hypot(sub.position.x, sub.position.z);
-  if (r > WORLD_RADIUS) {
-    // The boundary wall shows as you approach; touching it bounces you back in like a rubber wall.
-    s.yaw = bounceYaw(s.yaw, sub.position.x, sub.position.z);
-    sub.position.x *= (WORLD_RADIUS - 0.5) / r;
-    sub.position.z *= (WORLD_RADIUS - 0.5) / r;
-    s.speed = Math.max(s.speed, 5);
-    s.roll += Math.random() < 0.5 ? 0.6 : -0.6;
-    if (performance.now() > nextEdgeBump) {
-      nextEdgeBump = performance.now() + 400;
-      sound.boing();
-      fx.burst(sub.position.clone().addScaledVector(fwd, -2), 6, 'bubble', 1.2);
-    }
-  }
   sub.rotation.set(s.roll, s.yaw, s.pitch, 'XYZ');
   (sub.userData.prop as THREE.Object3D).rotation.x += dt * (4 + s.speed * 6);
 
@@ -347,6 +344,9 @@ function frame(nowMs: number) {
   if (running) {
     stepSub(dt);
     for (const c of creatures) {
+      // The sea repeats: keep everything on the copy of the tile nearest the sub.
+      c.position.x = sub.position.x + wrapDelta(c.position.x - sub.position.x);
+      c.position.z = sub.position.z + wrapDelta(c.position.z - sub.position.z);
       if (c.flora) c.obj.visible = camera.position.distanceToSquared(c.position) < PLANT_CULL * PLANT_CULL;
       c.update(dt, t);
     }
@@ -357,8 +357,9 @@ function frame(nowMs: number) {
   placeCamera(t);
   if (running) {
     identify(t);
-    world?.update(camera.position, t, sub.position);
+    world?.update(camera.position, t);
     if (!current) updateRadar();
+    updateGauges();
     sound.update(subState.speed / MAX_SPEED);
   }
   renderer.render(scene, camera);

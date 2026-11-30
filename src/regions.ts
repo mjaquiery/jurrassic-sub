@@ -10,8 +10,6 @@ export interface Region {
   light: number;
   sand: number;
   mud: number;
-  /** Colour of the zone boundary. */
-  wall: number;
   fauna: Record<string, number>;
   flora: Record<string, number>;
 }
@@ -28,7 +26,6 @@ export const REGIONS: Region[] = [
     light: 1.05,
     sand: 0xe3d3a0,
     mud: 0xa8b8a4,
-    wall: 0xfff2c8,
     fauna: {
       ophthalmosaurus: 3,
       cryptoclidus: 4,
@@ -53,7 +50,6 @@ export const REGIONS: Region[] = [
     light: 1.15,
     sand: 0xb9a57a,
     mud: 0x7f7458,
-    wall: 0xf3ffd0,
     fauna: {
       hybodus: 5,
       lepidotes: 12,
@@ -74,7 +70,6 @@ export const REGIONS: Region[] = [
     light: 0.7,
     sand: 0x7d8fa6,
     mud: 0x4d5f78,
-    wall: 0x9fc4ff,
     fauna: {
       leedsichthys: 3,
       ophthalmosaurus: 5,

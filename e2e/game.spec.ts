@@ -36,13 +36,13 @@ test('dive, find a creature, read about it', async ({ page }) => {
     const g = (window as any).__jsub;
     const c = g.creatures.find((x: any) => x.sp.id === 'cryptoclidus');
     c.update = () => {};
-    // y = -37.2 is the sub's idle cruise height at x = 9 (seabed -39, + 1.8), so it doesn't sink out of line.
-    c.position.set(0, -37.2, 0);
-    g.sub.position.set(9, -37.2, 0);
+    // y = -36.8 is the sub's idle cruise height at x = 9 (seabed -39.3, + 2.5), so it doesn't sink out of line.
+    c.position.set(0, -36.8, 0);
+    g.sub.position.set(9, -36.8, 0);
     g.subState.yaw = Math.PI;
     g.subState.pitch = 0;
     g.subState.speed = 0;
-    for (const o of g.creatures) if (o !== c) o.position.set(500, -20, 500);
+    for (const o of g.creatures) if (o !== c) o.position.set(110, -20, 110);
   });
   await page.waitForTimeout(2500);
   await expect(page.locator('#screen.live')).toBeVisible();
@@ -90,7 +90,7 @@ test('plants can be inspected too', async ({ page }) => {
     c.update = () => {};
     // The sea floor at the origin is at y = -42; a sponge there is about 4 m tall.
     c.position.set(0, -40, 0);
-    for (const o of g.creatures) if (o !== c) o.position.set(500, -20, 500);
+    for (const o of g.creatures) if (o !== c) o.position.set(110, -20, 110);
     g.sub.position.set(8, -40.2, 0);
     g.subState.yaw = Math.PI;
     g.subState.pitch = 0;
@@ -101,32 +101,34 @@ test('plants can be inspected too', async ({ page }) => {
   await page.screenshot({ path: 'shots/7-flora.png' });
 });
 
-test('boundary wall shows at the edge, and regions switch', async ({ page }) => {
+test('the sea wraps around, and regions switch', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
   await dive(page, 'clay-bay');
+  // Far beyond the tile (250 m): the floor and the creatures are still all around.
   await page.evaluate(() => {
     const g = (window as any).__jsub;
-    g.sub.position.set(115, -20, 0);
+    g.sub.position.set(1010, -30, -520);
     g.subState.yaw = 0;
-    g.subState.pitch = 0;
-    g.subState.speed = 0;
-    for (const o of g.creatures) o.position.set(0, -20, 500);
   });
-  await page.waitForTimeout(1500);
-  await page.screenshot({ path: 'shots/8-boundary.png' });
-  // Drive into the wall: it should bounce us back inwards.
-  await page.evaluate(() => {
-    const g = (window as any).__jsub;
-    g.sub.position.set(124.9, -30, 0);
-    g.subState.yaw = 0;
-    g.subState.speed = 7;
-  });
-  // Software WebGL can be a few frames per second, so poll rather than wait a fixed time.
-  await expect.poll(() => page.evaluate(() => Math.cos((window as any).__jsub.subState.yaw)), { timeout: 15_000 }).toBeLessThan(0);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const g = (window as any).__jsub;
+        const p = g.sub.position;
+        return g.creatures.every((c: any) => Math.abs(c.position.x - p.x) <= 126 && Math.abs(c.position.z - p.z) <= 126);
+      }),
+    { timeout: 15_000 },
+  )
+    .toBe(true);
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: 'shots/8-far-away.png' });
   await page.click('#map');
   await page.screenshot({ path: 'shots/10-menu-again.png' });
   await dive(page, 'shell-shallows');
   expect(await page.evaluate(() => (window as any).__jsub.region)).toBe('shell-shallows');
   await page.waitForTimeout(1500);
   await page.screenshot({ path: 'shots/9-shell-shallows.png' });
+  expect(errors).toEqual([]);
 });

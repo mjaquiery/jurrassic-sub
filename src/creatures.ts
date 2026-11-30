@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SPECIES, type Anim, type Species } from './species';
-import { WORLD_RADIUS, SURFACE_Y, seabedY } from './logic';
+import { WORLD_SIZE, SURFACE_Y, seabedY } from './logic';
 import type { Region } from './regions';
 
 export type Mood = 'wander' | 'hello' | 'react' | 'flee' | 'hunt' | 'graze' | 'chomp';
@@ -83,9 +83,7 @@ export class Creature {
   }
 
   randomSpot(): [number, number] {
-    const a = Math.random() * Math.PI * 2;
-    const r = this.flora ? Math.sqrt(Math.random()) * (WORLD_RADIUS - 6) : 15 + Math.random() * (WORLD_RADIUS - 25);
-    return [Math.cos(a) * r, Math.sin(a) * r];
+    return [(Math.random() - 0.5) * WORLD_SIZE, (Math.random() - 0.5) * WORLD_SIZE];
   }
 
   /** (Re)start life at x, z: used at spawn and when something has been eaten and returns elsewhere. */
@@ -181,7 +179,8 @@ export class Creature {
     if (this.mood === 'wander' && t > this.nextTurn) {
       this.nextTurn = t + 3 + Math.random() * 4;
       this.targetHeading = this.heading + (Math.random() - 0.5) * 2.2;
-      this.targetY = this.pickDepth(p.x, p.z);
+      // Mostly swim level, but now and then head somewhere higher or lower.
+      if (Math.random() < 0.35) this.targetY = this.pickDepth(p.x, p.z);
     }
     const goal = this.mood === 'hunt' || this.mood === 'graze' ? this.target : null;
     if (goal) {
@@ -189,9 +188,6 @@ export class Creature {
       this.targetY = goal.position.y;
     } else if (this.mood === 'flee' && this.threat) {
       this.targetHeading = Math.atan2(-(p.z - this.threat.position.z), p.x - this.threat.position.x);
-    }
-    if (Math.hypot(p.x, p.z) > WORLD_RADIUS - 8 && this.mood !== 'react') {
-      this.targetHeading = Math.atan2(p.z, p.x) + Math.PI + (Math.random() - 0.5) * 0.4;
     }
 
     // Steer.
@@ -201,7 +197,9 @@ export class Creature {
     this.heading += THREE.MathUtils.clamp(dh, -turnRate * dt, turnRate * dt);
 
     const speed = this.sp.speed * this.speedFactor();
-    const wantPitch = THREE.MathUtils.clamp((this.targetY - p.y) * 0.08, -0.45, 0.45);
+    // Chasing food can dive steeply (to reach plants on the floor); wandering changes depth gently.
+    const steep = goal ? 0.9 : 0.45;
+    const wantPitch = THREE.MathUtils.clamp((this.targetY - p.y) * 0.15, -steep, steep);
     this.pitch += (wantPitch - this.pitch) * Math.min(1, dt * 1.5);
     p.x += Math.cos(this.heading) * Math.cos(this.pitch) * speed * dt;
     p.z -= Math.sin(this.heading) * Math.cos(this.pitch) * speed * dt;
