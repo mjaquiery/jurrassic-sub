@@ -41,16 +41,24 @@ export function pickTarget(cands: Candidate[], aspect: number, current: number |
   return best;
 }
 
-/** Turn a touch position into yaw/pitch rates in -1..1, with a small dead zone. */
-export function steerInput(px: number, py: number, w: number, h: number): { yaw: number; pitch: number } {
+/** Outer fraction of the screen, on each side, where a touch turns the sub on the spot. */
+export const TURN_EDGE = 0.2;
+
+/**
+ * Turn a touch position into yaw/pitch rates in -1..1, with a small dead zone.
+ * `thrust` is false in the outer band of the screen: there the sub turns without moving forward.
+ */
+export function steerInput(px: number, py: number, w: number, h: number): { yaw: number; pitch: number; thrust: boolean } {
   const dz = (v: number) => (Math.abs(v) < 0.08 ? 0 : v - Math.sign(v) * 0.08);
+  const inner = (v: number, size: number) => v >= size * TURN_EDGE && v <= size * (1 - TURN_EDGE);
   return {
     yaw: -dz((px - w / 2) / (w / 2)),
     pitch: -dz((py - h / 2) / (h / 2)),
+    thrust: inner(px, w) && inner(py, h),
   };
 }
 
-export const WORLD_RADIUS = 90;
+export const WORLD_RADIUS = 125;
 export const SURFACE_Y = -4;
 
 /** Gently rolling sea floor. */
@@ -92,5 +100,5 @@ export function bounceYaw(yaw: number, x: number, z: number): number {
   return Math.atan2(-hz, hx);
 }
 
-/** Height the sub drifts towards when nobody is steering: low, where the interesting things live. */
-export const CRUISE_ABOVE_FLOOR = 9;
+/** Height the sub sinks to when nobody is steering: just above the sea floor, where the interesting things live. */
+export const CRUISE_ABOVE_FLOOR = 1.8;

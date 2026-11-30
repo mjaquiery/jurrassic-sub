@@ -82,6 +82,7 @@ scene.add(sub);
 const subState = { yaw: Math.PI / 2, pitch: 0, speed: 0, roll: 0 };
 sub.position.set(0, -30, 0);
 const MAX_SPEED = 7;
+const DRIFT_SPEED = -0.6;
 
 // ---- regions -------------------------------------------------------------------
 let world: World | undefined;
@@ -100,6 +101,7 @@ function loadRegion(r: Region) {
   creatures = spawnCreatures(r);
   for (const c of creatures) scene.add(c.obj);
   ecology = new Ecology(creatures, fx, sound, camera, sub);
+  buildRadar();
   current = null;
   showTarget(null);
   sub.position.set(0, -30, 0);
@@ -230,6 +232,40 @@ function identify(now: number) {
   reticle.classList.toggle('lock', current !== null && lostAt === 0);
 }
 
+// ---- radar: the idle dashboard screen shows where the big animals are -----------
+const RADAR_RANGE = 60;
+const RADAR_MIN_LENGTH = 2.5;
+const radar = $('sonar');
+let blips: [Creature, HTMLElement][] = [];
+function buildRadar() {
+  for (const [, el] of blips) el.remove();
+  blips = creatures
+    .filter((c) => !c.flora && c.sp.length >= RADAR_MIN_LENGTH)
+    .map((c) => {
+      const el = document.createElement('i');
+      el.className = 'blip';
+      el.style.setProperty('--s', String(Math.min(2.2, 0.6 + c.sp.length / 8)));
+      radar.append(el);
+      return [c, el];
+    });
+}
+function updateRadar() {
+  const { yaw } = subState;
+  const [cy, sy] = [Math.cos(yaw), Math.sin(yaw)];
+  for (const [c, el] of blips) {
+    const dx = c.position.x - sub.position.x;
+    const dz = c.position.z - sub.position.z;
+    const ahead = (dx * cy - dz * sy) / RADAR_RANGE;
+    const right = (dx * sy + dz * cy) / RADAR_RANGE;
+    const on = c.obj.visible && ahead * ahead + right * right < 0.9;
+    el.hidden = !on;
+    if (on) {
+      el.style.left = `${50 + right * 50}%`;
+      el.style.top = `${50 - ahead * 50}%`;
+    }
+  }
+}
+
 // ---- main loop -----------------------------------------------------------------
 const fwd = new THREE.Vector3();
 const want = new THREE.Vector3();
@@ -242,25 +278,26 @@ let started = false;
 function stepSub(dt: number) {
   const s = subState;
   if (touch.active) {
-    const { yaw, pitch } = steerInput(touch.x, touch.y, window.innerWidth, window.innerHeight);
+    const { yaw, pitch, thrust } = steerInput(touch.x, touch.y, window.innerWidth, window.innerHeight);
     s.yaw += yaw * 1.3 * dt;
     s.pitch = THREE.MathUtils.clamp(s.pitch + pitch * 0.9 * dt, -0.7, 0.7);
-    s.speed += (MAX_SPEED - s.speed) * Math.min(1, dt * 1.2);
+    // Touching near the screen edge turns on the spot (holding still against the drift).
+    s.speed += ((thrust ? MAX_SPEED : 0) - s.speed) * Math.min(1, dt * 1.2);
     s.roll += (yaw * 0.5 - s.roll) * Math.min(1, dt * 3);
   } else {
-    s.speed *= Math.exp(-1.1 * dt);
+    // Left alone, the sub drifts slowly backwards and sinks to just above the sea floor.
+    s.speed += (DRIFT_SPEED - s.speed) * Math.min(1, dt * 1.1);
     s.pitch *= Math.exp(-0.4 * dt);
     s.roll *= Math.exp(-3 * dt);
-    // Left alone, the sub settles down near the sea floor, where the interesting things are.
     const cruise = seabedY(sub.position.x, sub.position.z) + CRUISE_ABOVE_FLOOR;
-    sub.position.y += (cruise - sub.position.y) * Math.min(1, dt * 0.35);
+    sub.position.y += (cruise - sub.position.y) * Math.min(1, dt * 0.25);
   }
   fwd.set(Math.cos(s.pitch) * Math.cos(s.yaw), Math.sin(s.pitch), -Math.cos(s.pitch) * Math.sin(s.yaw));
   sub.position.addScaledVector(fwd, s.speed * dt);
-  sub.position.y = THREE.MathUtils.clamp(sub.position.y, seabedY(sub.position.x, sub.position.z) + 1.5, SURFACE_Y);
+  sub.position.y = THREE.MathUtils.clamp(sub.position.y, seabedY(sub.position.x, sub.position.z) + 1.2, SURFACE_Y);
   const r = Math.hypot(sub.position.x, sub.position.z);
   if (r > WORLD_RADIUS) {
-    // The boundary wall glows as you approach; touching it bounces you back in like a rubber wall.
+    // The boundary wall shows as you approach; touching it bounces you back in like a rubber wall.
     s.yaw = bounceYaw(s.yaw, sub.position.x, sub.position.z);
     sub.position.x *= (WORLD_RADIUS - 0.5) / r;
     sub.position.z *= (WORLD_RADIUS - 0.5) / r;
@@ -320,8 +357,8 @@ function frame(nowMs: number) {
   placeCamera(t);
   if (running) {
     identify(t);
-    const edge = world?.update(camera.position, t, sub.position) ?? 0;
-    $('edge').style.opacity = String(Math.max(0, (edge - 0.6) / 0.4));
+    world?.update(camera.position, t, sub.position);
+    if (!current) updateRadar();
     sound.update(subState.speed / MAX_SPEED);
   }
   renderer.render(scene, camera);

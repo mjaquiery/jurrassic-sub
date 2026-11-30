@@ -268,6 +268,51 @@ function belemnite(): THREE.Group {
   return g;
 }
 
+function hybodus(): THREE.Group {
+  const g = new THREE.Group();
+  const c = 0x8a9bb0;
+  blob(g, c, 1.7, 0.6, 0.6);
+  blob(g, 0xeef3f8, 1.5, 0.35, 0.52, 0.05, -0.25, 0);
+  blob(g, c, 0.7, 0.45, 0.5, 1.5, 0.02, 0);
+  eyes(g, 1.6, 0.25, 0.38, 0.22);
+  cheeks(g, 1.85, -0.12, 0.42, 0.12);
+  smile(g, 2.1, -0.18, 0.18);
+  // Two back fins, each with the spine in front that Hybodus is known for.
+  for (const x of [0.5, -0.6]) {
+    coneY(g, c, 0.3, 0.7, x, 0.45, 0, false, 0.5);
+    coneY(g, 0xf4f1e6, 0.06, 0.8, x + 0.18, 0.45, 0, false, 0.55);
+  }
+  flipper(g, c, 0.8, -0.35, 1, 0.6, 0.35, 0);
+  flipper(g, c, 0.8, -0.35, -1, 0.6, 0.35, Math.PI);
+  const tail = pivot(g, -1.5, 0, 0);
+  blob(tail, c, 0.7, 0.28, 0.25, -0.5, 0, 0);
+  coneY(tail, c, 0.3, 1.0, -1.1, 0.05, 0, false, 0.7);
+  coneY(tail, c, 0.22, 0.5, -1.1, -0.05, 0, true, 0.5);
+  anim(tail, 'y', 0.45, 4);
+  return g;
+}
+
+function lepidotes(): THREE.Group {
+  const g = new THREE.Group();
+  const c = 0xe0a63a;
+  blob(g, c, 1.3, 0.85, 0.5);
+  blob(g, 0xfff0c8, 1.1, 0.45, 0.45, 0.1, -0.35, 0);
+  // Rows of thick, shiny scales.
+  for (let i = 0; i < 4; i++)
+    for (const side of [-1, 1]) box(g, 0xb87a1c, 0.06, 0.9 - Math.abs(i - 1.5) * 0.2, 0.02, 0.5 - i * 0.35, 0.05, side * 0.47);
+  eyes(g, 0.95, 0.25, 0.33, 0.2);
+  cheeks(g, 1.05, -0.1, 0.38, 0.11);
+  blob(g, 0x7a3b4a, 0.08, 0.1, 0.1, 1.3, -0.1, 0);
+  coneY(g, c, 0.25, 0.5, -0.2, 0.75, 0, false, 0.6);
+  flipper(g, c, 0.4, -0.4, 1, 0.35, 0.22, 0);
+  flipper(g, c, 0.4, -0.4, -1, 0.35, 0.22, Math.PI);
+  const tail = pivot(g, -1.2, 0, 0);
+  coneY(tail, c, 0.3, 0.6, -0.3, 0.05, 0, false, 0.6);
+  coneY(tail, c, 0.3, 0.6, -0.3, -0.05, 0, true, 0.6);
+  anim(tail, 'y', 0.5, 5);
+  return g;
+}
+
 // ---- flora: things that sway, get nibbled and grow back -----------------------
 
 function crinoid(): THREE.Group {
@@ -325,6 +370,42 @@ function sponge(): THREE.Group {
   blob(g, c, 0.32, 0.5, 0.32, -0.7, 0.4, -0.2);
   eyes(g, 0.62, 1.15, 0.25, 0.17);
   smile(g, 0.7, 0.75, 0.13);
+  return g;
+}
+
+function gryphaea(): THREE.Group {
+  const g = new THREE.Group();
+  const c = 0xc2b49c;
+  // A little bed of curly oyster shells.
+  const spots: [number, number, number, number][] = [[0, 0, 0, 1], [0.6, 0.3, -0.1, 0.7], [-0.55, -0.35, 0.8, 0.75], [0.1, -0.6, 2.2, 0.6], [-0.3, 0.55, 4, 0.6]];
+  spots.forEach(([x, z, turn, k], i) => {
+    const p = pivot(g, x, 0, z);
+    p.rotation.y = turn;
+    p.scale.setScalar(k);
+    blob(p, i % 2 ? c : 0xd4c8b2, 0.5, 0.4, 0.42, 0, 0.35, 0);
+    coneY(p, 0x9e9078, 0.28, 0.5, -0.35, 0.55, 0, false, 2.2);
+    blob(p, 0xe8e0d0, 0.42, 0.06, 0.34, 0.05, 0.72, 0);
+  });
+  eyes(g, 0.42, 0.45, 0.2, 0.14);
+  smile(g, 0.48, 0.22, 0.1);
+  return g;
+}
+
+function urchin(): THREE.Group {
+  const g = new THREE.Group();
+  const c = 0x8e5bd6;
+  blob(g, c, 0.55, 0.45, 0.55, 0, 0.45, 0);
+  const n = 18;
+  for (let i = 0; i < n; i++) {
+    // Spread spines over the top of the ball (golden-angle spiral).
+    const up = 1 - (i + 0.5) / n;
+    const p = pivot(g, 0, 0.45, 0);
+    p.rotation.set(0, i * 2.4, Math.acos(up) * 1.15);
+    coneY(p, i % 2 ? 0xb48cf0 : 0x6c3fb0, 0.07, 0.75, 0, 0.35, 0, false, 0);
+    anim(p, 'x', 0.08, 1.5, i);
+  }
+  eyes(g, 0.48, 0.5, 0.2, 0.14);
+  smile(g, 0.54, 0.3, 0.1);
   return g;
 }
 
@@ -469,6 +550,36 @@ export const SPECIES: Species[] = [
     build: belemnite,
   },
   {
+    id: 'hybodus',
+    name: 'Hybodus',
+    bg: 0xd6e2f0,
+    length: 2.5,
+    speed: 2.6,
+    voice: 'rumble',
+    voiceBase: 170,
+    facts: [
+      '🦈 It was a shark, a cousin of the sharks alive today.',
+      '📌 It had a sharp spike in front of each fin on its back.',
+      '🦷 Its pointy front teeth grabbed slippery food and its flat back teeth crunched shells.',
+    ],
+    build: hybodus,
+  },
+  {
+    id: 'lepidotes',
+    name: 'Lepidotes',
+    bg: 0xffe7b0,
+    length: 1.6,
+    speed: 1.6,
+    voice: 'blip',
+    voiceBase: 520,
+    facts: [
+      '🛡️ It was covered in thick, shiny scales, like armour.',
+      '🦷 Its round, button-shaped teeth could crush shells.',
+      '🐸 People once called its fossil teeth toadstones and thought they were magic.',
+    ],
+    build: lepidotes,
+  },
+  {
     id: 'crinoid',
     name: 'Sea Lily',
     kind: 'flora',
@@ -532,6 +643,38 @@ export const SPECIES: Species[] = [
     ],
     build: sponge,
   },
+  {
+    id: 'gryphaea',
+    name: "Devil's Toenail",
+    kind: 'flora',
+    bg: 0xefe6d6,
+    length: 1.6,
+    speed: 0,
+    voice: 'pop',
+    voiceBase: 420,
+    facts: [
+      '🦶 Its curly shell looks like a giant toenail, so people gave it a funny name.',
+      '🦪 It was a kind of oyster that sat in the mud.',
+      '🔎 Its fossils are very common in the clay around Oxford.',
+    ],
+    build: gryphaea,
+  },
+  {
+    id: 'urchin',
+    name: 'Sea Urchin',
+    kind: 'flora',
+    bg: 0xe6dcff,
+    length: 1.2,
+    speed: 0,
+    voice: 'pop',
+    voiceBase: 640,
+    facts: [
+      '🦔 It is a spiky ball, a cousin of starfish.',
+      '🦷 It has five tiny teeth underneath for scraping up food.',
+      '🐢 It walks very slowly along the sea floor on lots of tiny tube feet.',
+    ],
+    build: urchin,
+  },
 ];
 
 /** Who munches whom. Plesiosaurs and ichthyosaurs follow their descriptions; the pliosaurs are the bullies. */
@@ -539,9 +682,11 @@ const FOOD_WEB: Record<string, string[]> = {
   ophthalmosaurus: ['belemnite', 'metriorhynchus'],
   cryptoclidus: ['belemnite'],
   muraenosaurus: ['belemnite'],
-  liopleurodon: ['ophthalmosaurus', 'cryptoclidus', 'muraenosaurus', 'peloneustes', 'metriorhynchus', 'leedsichthys'],
+  liopleurodon: ['ophthalmosaurus', 'cryptoclidus', 'muraenosaurus', 'peloneustes', 'metriorhynchus', 'leedsichthys', 'hybodus'],
   peloneustes: ['ammonite', 'belemnite'],
-  metriorhynchus: ['belemnite', 'ophthalmosaurus'],
+  metriorhynchus: ['belemnite', 'ophthalmosaurus', 'lepidotes'],
+  hybodus: ['lepidotes', 'belemnite', 'ammonite'],
+  lepidotes: ['gryphaea'],
   ammonite: ['seaweed'],
 };
 for (const sp of SPECIES) sp.eats = FOOD_WEB[sp.id] ?? [];

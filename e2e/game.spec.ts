@@ -24,7 +24,7 @@ test('dive, find a creature, read about it', async ({ page }) => {
   const vp = page.viewportSize()!;
   await page.mouse.move(vp.width / 2, vp.height / 2);
   await page.mouse.down();
-  await page.mouse.move(vp.width * 0.8, vp.height / 2, { steps: 5 });
+  await page.mouse.move(vp.width * 0.7, vp.height / 2, { steps: 5 });
   await page.waitForTimeout(1500);
   await page.mouse.up();
   const after = await page.evaluate(() => (window as any).__jsub.sub.position.x);
@@ -36,9 +36,9 @@ test('dive, find a creature, read about it', async ({ page }) => {
     const g = (window as any).__jsub;
     const c = g.creatures.find((x: any) => x.sp.id === 'cryptoclidus');
     c.update = () => {};
-    // y = -30 is the sub's idle cruise height here (seabed + 9), so it doesn't sink out of line.
-    c.position.set(0, -30, 0);
-    g.sub.position.set(11, -30, 0);
+    // y = -37.2 is the sub's idle cruise height at x = 9 (seabed -39, + 1.8), so it doesn't sink out of line.
+    c.position.set(0, -37.2, 0);
+    g.sub.position.set(9, -37.2, 0);
     g.subState.yaw = Math.PI;
     g.subState.pitch = 0;
     g.subState.speed = 0;
@@ -91,7 +91,7 @@ test('plants can be inspected too', async ({ page }) => {
     // The sea floor at the origin is at y = -42; a sponge there is about 4 m tall.
     c.position.set(0, -40, 0);
     for (const o of g.creatures) if (o !== c) o.position.set(500, -20, 500);
-    g.sub.position.set(8, -39, 0);
+    g.sub.position.set(8, -40.2, 0);
     g.subState.yaw = Math.PI;
     g.subState.pitch = 0;
     g.subState.speed = 0;
@@ -106,7 +106,7 @@ test('boundary wall shows at the edge, and regions switch', async ({ page }) => 
   await dive(page, 'clay-bay');
   await page.evaluate(() => {
     const g = (window as any).__jsub;
-    g.sub.position.set(80, -20, 0);
+    g.sub.position.set(115, -20, 0);
     g.subState.yaw = 0;
     g.subState.pitch = 0;
     g.subState.speed = 0;
@@ -117,7 +117,7 @@ test('boundary wall shows at the edge, and regions switch', async ({ page }) => 
   // Drive into the wall: it should bounce us back inwards.
   await page.evaluate(() => {
     const g = (window as any).__jsub;
-    g.sub.position.set(89.9, -30, 0);
+    g.sub.position.set(124.9, -30, 0);
     g.subState.yaw = 0;
     g.subState.speed = 7;
   });
@@ -125,8 +125,8 @@ test('boundary wall shows at the edge, and regions switch', async ({ page }) => 
   await expect.poll(() => page.evaluate(() => Math.cos((window as any).__jsub.subState.yaw)), { timeout: 15_000 }).toBeLessThan(0);
   await page.click('#map');
   await page.screenshot({ path: 'shots/10-menu-again.png' });
-  await dive(page, 'deep-blue');
-  expect(await page.evaluate(() => (window as any).__jsub.region)).toBe('deep-blue');
+  await dive(page, 'shell-shallows');
+  expect(await page.evaluate(() => (window as any).__jsub.region)).toBe('shell-shallows');
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: 'shots/9-deep-blue.png' });
+  await page.screenshot({ path: 'shots/9-shell-shallows.png' });
 });

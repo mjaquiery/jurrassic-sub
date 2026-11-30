@@ -35,10 +35,17 @@ describe('pickTarget', () => {
 
 describe('steerInput', () => {
   it('is neutral at the centre and turns towards the finger', () => {
-    expect(steerInput(500, 400, 1000, 800)).toEqual({ yaw: -0, pitch: -0 });
+    expect(steerInput(500, 400, 1000, 800)).toEqual({ yaw: -0, pitch: -0, thrust: true });
     expect(steerInput(1000, 400, 1000, 800).yaw).toBeLessThan(0);
     expect(steerInput(0, 400, 1000, 800).yaw).toBeGreaterThan(0);
     expect(steerInput(500, 0, 1000, 800).pitch).toBeGreaterThan(0);
+  });
+  it('turns on the spot near the screen edges', () => {
+    expect(steerInput(700, 400, 1000, 800).thrust).toBe(true);
+    expect(steerInput(900, 400, 1000, 800).thrust).toBe(false);
+    expect(steerInput(100, 400, 1000, 800).thrust).toBe(false);
+    expect(steerInput(500, 50, 1000, 800).thrust).toBe(false);
+    expect(steerInput(500, 750, 1000, 800).thrust).toBe(false);
   });
 });
 

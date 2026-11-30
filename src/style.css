@@ -52,9 +52,12 @@ button {
 #hud > #frame,
 #hud > #reticle,
 #hud > #hint,
-#hud > #edge,
-#hud > #kid {
+#hud > #dash {
   pointer-events: none;
+}
+/* Touches on the dashboard steer (look down), except on a live screen. */
+#dash #screen:not(:disabled) {
+  pointer-events: auto;
 }
 #reticle {
   position: absolute;
@@ -124,7 +127,7 @@ button {
   background: rgba(255, 255, 255, 0.3);
 }
 
-/* ---- cockpit: a window frame, a dashboard with a screen, and a 1 m kid beside you ---- */
+/* ---- cockpit: a window frame and a dashboard with a screen ---- */
 #frame {
   position: absolute;
   inset: 0;
@@ -187,13 +190,42 @@ button {
   color: #c9fbff;
   box-shadow: inset 0 0 24px rgba(60, 220, 240, 0.35);
 }
+/* A round radar centred in the screen: rings, a rotating sweep, and blips for big animals. */
 #sonar {
   position: absolute;
-  inset: 0;
+  top: 6%;
+  bottom: 6%;
+  left: 50%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  overflow: hidden;
   background:
-    radial-gradient(circle, transparent 28%, rgba(90, 240, 255, 0.25) 29% 30%, transparent 31% 58%, rgba(90, 240, 255, 0.25) 59% 60%, transparent 61%),
-    conic-gradient(from 0deg, rgba(90, 240, 255, 0.5), transparent 25%);
+    radial-gradient(circle, rgba(90, 240, 255, 0.9) 0 3%, transparent 3.5% 32%, rgba(90, 240, 255, 0.3) 32.5% 34%, transparent 34.5% 65%, rgba(90, 240, 255, 0.3) 65.5% 67%, transparent 67.5% 97%, rgba(90, 240, 255, 0.45) 97.5%),
+    linear-gradient(transparent calc(50% - 1px), rgba(90, 240, 255, 0.2) 0 calc(50% + 1px), transparent 0),
+    linear-gradient(90deg, transparent calc(50% - 1px), rgba(90, 240, 255, 0.2) 0 calc(50% + 1px), transparent 0);
+}
+#sonar .sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(90, 240, 255, 0.55), transparent 25%);
   animation: sweep 3s linear infinite;
+}
+#sonar .blip {
+  position: absolute;
+  width: calc(var(--s, 1) * 9px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #ffe066;
+  box-shadow: 0 0 8px #ffe066;
+  animation: blink 1.5s ease-in-out infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.45;
+  }
 }
 #screen-img,
 #screen-name,
@@ -240,41 +272,6 @@ button {
     transform: translateY(40px) scale(0.7);
     opacity: 0.4;
   }
-}
-#kid {
-  position: absolute;
-  right: 4vw;
-  bottom: calc(clamp(120px, 24vh, 200px) - 14px);
-  width: clamp(80px, 17vh, 150px);
-  filter: drop-shadow(0 0 10px rgba(0, 0, 0, 0.35));
-}
-#kid svg {
-  display: block;
-  width: 100%;
-  fill: #0d2b40;
-  opacity: 0.88;
-}
-#kid span {
-  position: absolute;
-  top: 38%;
-  right: 100%;
-  margin-right: 6px;
-  padding: 2px 8px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.8);
-  color: #19405a;
-  font-size: 14px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-#edge {
-  position: absolute;
-  left: 50%;
-  top: 22%;
-  transform: translateX(-50%);
-  font-size: 96px;
-  opacity: 0;
-  transition: opacity 0.2s;
 }
 
 #loading {
