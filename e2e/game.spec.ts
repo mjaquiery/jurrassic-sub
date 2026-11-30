@@ -101,6 +101,27 @@ test('plants can be inspected too', async ({ page }) => {
   await page.screenshot({ path: 'shots/7-flora.png' });
 });
 
+test('the meter shows the action in front of you', async ({ page }) => {
+  await page.goto('/');
+  await dive(page, 'clay-bay');
+  await page.evaluate(() => {
+    const g = (window as any).__jsub;
+    const a = g.creatures.find((x: any) => x.sp.id === 'ammonite');
+    const b = g.creatures.find((x: any) => x.sp.id === 'seaweed');
+    for (const o of g.creatures) if (o !== a && o !== b) o.position.set(110, -20, 110);
+    a.update = b.update = () => {};
+    a.position.set(-3, -38, -20);
+    b.position.set(3, -40, -20);
+    a.target = b;
+    a.mood = 'graze';
+    g.sub.position.set(0, -37, 0);
+    g.subState.yaw = Math.PI / 2;
+    g.subState.pitch = 0;
+  });
+  await expect(page.locator('#meter')).toHaveText('🌿', { timeout: 15_000 });
+  await page.locator('#dash').screenshot({ path: 'shots/11-dials.png' });
+});
+
 test('the sea wraps around, and regions switch', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

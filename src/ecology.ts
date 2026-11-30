@@ -22,8 +22,12 @@ const eats = (a: Creature, b: Creature) => a.sp.eats?.includes(b.sp.id) ?? false
  * and a catch is either a (cartoon) gulp or a lucky escape. Whatever is eaten pops
  * and comes back somewhere off-camera, so numbers stay the same.
  */
+export type Outcome = 'eat' | 'escape' | 'nibble';
+
 export class Ecology {
   private scanT = 0;
+  /** Told when a chase or a graze ends, so the dashboard can celebrate it. */
+  onOutcome: ((a: Creature, b: Creature, kind: Outcome) => void) | null = null;
 
   constructor(
     private things: Creature[],
@@ -89,6 +93,7 @@ export class Ecology {
     else if (r === 'prey') this.eat(b, a);
     else {
       // Got away! The prey zooms off (both do, after a scrap); the hunter shakes it off.
+      this.onOutcome?.(a, b, 'escape');
       b.scare(a);
       if (mutual) a.scare(b);
       else a.miss();
@@ -98,6 +103,7 @@ export class Ecology {
   }
 
   private eat(pred: Creature, prey: Creature) {
+    this.onOutcome?.(pred, prey, 'eat');
     this.fx.pop(prey.position, prey.radius);
     this.fx.burst(pred.position, 3, 'yum', Math.max(1, pred.radius * 0.3));
     if (this.near(pred)) {
@@ -109,6 +115,7 @@ export class Ecology {
   }
 
   private nibble(a: Creature, plant: Creature) {
+    this.onOutcome?.(a, plant, 'nibble');
     plant.bite();
     a.chomp(2.5);
     this.fx.burst(plant.position, 3, 'bubble', Math.max(1, plant.radius * 0.3));

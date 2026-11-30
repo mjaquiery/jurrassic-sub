@@ -7,7 +7,7 @@ A gentle 3D underwater game for a three-year-old (and their grown-ups). Pilot a 
 ## How it plays
 - Pick a dive site on the start screen: Clay Bay (coral gardens and the classic Oxford Clay crowd), Shell Shallows (oyster beds, urchins, sharks and armoured fish) or Deep Blue (dim water, big swimmers) (🗺️ in the corner goes back to the menu).
 - You look out from inside the sub. Touch and hold the middle of the window: the sub glides towards where you point. Touch near an edge (the outer fifth on any side, including the dashboard) and it turns on the spot instead.
-- While nothing is found, the dashboard screen is a radar showing the bigger animals nearby. The two gauges on the right show speed (forwards up, backwards down) and depth (surface at the top, sea floor at the bottom).
+- While nothing is found, the dashboard screen is a radar showing the bigger animals nearby. The three dials on the left are a compass, a tilt meter, and an action meter whose emoji (😮 chase, 💥 fight, 🌿 grazing) grows and wiggles as the nearest-to-centre hunt or graze gets closer, then pops 😋 or 💨 at the finish. The two gauges on the right show speed (forwards up, backwards down) and depth (surface at the top, sea floor at the bottom).
 - Bring a creature or plant to the middle of the screen (the dotted circle) and it shows up on the dashboard screen.
 - Press the dashboard screen to look down at it: a portrait, simple facts, who it eats and who eats it, and a pointer to the real fossils at the Oxford University Museum of Natural History.
 - Tap or bump something and it wiggles, makes a noise, and swims off.

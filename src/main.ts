@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './style.css';
 import { Sound } from './audio';
 import { spawnCreatures, type Creature } from './creatures';
-import { Ecology } from './ecology';
+import { Ecology, type Outcome } from './ecology';
 import { Fx } from './fx';
 import { CRUISE_ABOVE_FLOOR, pickTarget, steerInput, seabedY, SURFACE_Y, wrapDelta, type Candidate } from './logic';
 import { renderPortrait } from './portrait';
@@ -101,6 +101,9 @@ function loadRegion(r: Region) {
   creatures = spawnCreatures(r);
   for (const c of creatures) scene.add(c.obj);
   ecology = new Ecology(creatures, fx, sound, camera, sub);
+  ecology.onOutcome = showOutcome;
+  watched = null;
+  outcomeUntil = 0;
   buildRadar();
   current = null;
   showTarget(null);
@@ -278,6 +281,66 @@ function updateGauges() {
   depthGauge.style.setProperty('--v', ((0.85 * (SURFACE_Y - sub.position.y)) / (SURFACE_Y - floor)).toFixed(3));
 }
 
+// ---- dials: compass, tilt, and a meter for the action nearest the middle of the screen --
+const rose = document.querySelector<HTMLElement>('.compass .rose')!;
+const tiltSub = document.querySelector<SVGElement>('.tilt svg')!;
+const meter = $('meter');
+const METER_RANGE = 60;
+const OUTCOME_EMOJI: Record<Outcome, string> = { eat: '😋', escape: '💨', nibble: '😋' };
+let watched: { a: Creature; b: Creature } | null = null;
+let outcomeUntil = 0;
+let outcomeAt = 0;
+const mid = new THREE.Vector3();
+
+function showOutcome(a: Creature, b: Creature, kind: Outcome) {
+  if (!watched || ![a, b].some((c) => c === watched!.a || c === watched!.b)) return;
+  meter.textContent = OUTCOME_EMOJI[kind];
+  outcomeAt = performance.now() / 1000;
+  outcomeUntil = outcomeAt + 1.6;
+}
+
+/** Hunts and grazes going on now, picking the one whose midpoint is nearest the screen centre. */
+function pickInteraction() {
+  let best: typeof watched = null;
+  let bestD = Infinity;
+  for (const a of creatures) {
+    const b = a.target;
+    if (!b || (a.mood !== 'hunt' && a.mood !== 'graze')) continue;
+    mid.copy(a.position).add(b.position).multiplyScalar(0.5);
+    if (mid.distanceTo(sub.position) > METER_RANGE) continue;
+    mid.project(camera);
+    if (mid.z > 1 || Math.abs(mid.x) > 1.1 || Math.abs(mid.y) > 1.1) continue;
+    const d = Math.hypot(mid.x * camera.aspect, mid.y);
+    if (d < bestD) [best, bestD] = [{ a, b }, d];
+  }
+  return best;
+}
+
+function updateDials(t: number) {
+  rose.style.transform = `rotate(${subState.yaw - Math.PI / 2}rad)`;
+  tiltSub.style.transform = `rotate(${-subState.pitch}rad)`;
+  const now = performance.now() / 1000;
+  if (now < outcomeUntil) {
+    // Big, bouncy finish: pops in large then settles.
+    const k = now - outcomeAt;
+    meter.style.transform = `scale(${1.3 + 0.5 * Math.exp(-k * 4) * Math.cos(k * 18)})`;
+    meter.style.opacity = '1';
+    return;
+  }
+  watched = pickInteraction();
+  if (!watched) {
+    meter.textContent = '';
+    return;
+  }
+  const { a, b } = watched;
+  const gap = a.position.distanceTo(b.position) - (a.radius * 0.6 + b.radius * 0.4 + 1);
+  // 0 when the chase has just begun, 1 just before the catch.
+  const e = THREE.MathUtils.clamp(1 - gap / 12, 0, 1);
+  meter.textContent = b.flora ? '🌿' : b.sp.eats?.includes(a.sp.id) ? '💥' : '😮';
+  meter.style.opacity = String(0.6 + 0.4 * e);
+  meter.style.transform = `scale(${0.5 + 0.7 * e}) rotate(${Math.sin(t * (3 + 12 * e)) * (4 + 20 * e)}deg)`;
+}
+
 // ---- main loop -----------------------------------------------------------------
 const fwd = new THREE.Vector3();
 const want = new THREE.Vector3();
@@ -360,6 +423,7 @@ function frame(nowMs: number) {
     world?.update(camera.position, t);
     if (!current) updateRadar();
     updateGauges();
+    updateDials(t);
     sound.update(subState.speed / MAX_SPEED);
   }
   renderer.render(scene, camera);
