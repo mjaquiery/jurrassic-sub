@@ -36,8 +36,9 @@ test('dive, find a creature, read about it', async ({ page }) => {
     const g = (window as any).__jsub;
     const c = g.creatures.find((x: any) => x.sp.id === 'cryptoclidus');
     c.update = () => {};
-    c.position.set(0, -20, 0);
-    g.sub.position.set(11, -20, 0);
+    // y = -30 is the sub's idle cruise height here (seabed + 9), so it doesn't sink out of line.
+    c.position.set(0, -30, 0);
+    g.sub.position.set(11, -30, 0);
     g.subState.yaw = Math.PI;
     g.subState.pitch = 0;
     g.subState.speed = 0;
