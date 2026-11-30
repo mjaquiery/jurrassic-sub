@@ -41,21 +41,39 @@ export function pickTarget(cands: Candidate[], aspect: number, current: number |
   return best;
 }
 
-/** Turn a touch position into yaw/pitch rates in -1..1, with a small dead zone. */
-export function steerInput(px: number, py: number, w: number, h: number): { yaw: number; pitch: number } {
+/** Outer fraction of the screen, on each side, where a touch turns the sub on the spot. */
+export const TURN_EDGE = 0.2;
+
+/**
+ * Turn a touch position into yaw/pitch rates in -1..1, with a small dead zone.
+ * `thrust` is false in the outer band of the screen: there the sub turns without moving forward.
+ */
+export function steerInput(px: number, py: number, w: number, h: number): { yaw: number; pitch: number; thrust: boolean } {
   const dz = (v: number) => (Math.abs(v) < 0.08 ? 0 : v - Math.sign(v) * 0.08);
+  const inner = (v: number, size: number) => v >= size * TURN_EDGE && v <= size * (1 - TURN_EDGE);
   return {
     yaw: -dz((px - w / 2) / (w / 2)),
     pitch: -dz((py - h / 2) / (h / 2)),
+    thrust: inner(px, w) && inner(py, h),
   };
 }
 
-export const WORLD_RADIUS = 90;
+/**
+ * The sea is a square tile that repeats forever: swim off one side and you are back on the other.
+ * It is bigger than the fog lets you see across, so the seams never show.
+ */
+export const WORLD_SIZE = 250;
 export const SURFACE_Y = -4;
+const K = (Math.PI * 2) / WORLD_SIZE;
 
-/** Gently rolling sea floor. */
+/** Shortest signed offset on the repeating tile (also wraps a coordinate into -size/2..size/2). */
+export function wrapDelta(d: number): number {
+  return d - WORLD_SIZE * Math.round(d / WORLD_SIZE);
+}
+
+/** Gently rolling sea floor. Frequencies are whole multiples of the tile, so it joins up seamlessly. */
 export function seabedY(x: number, z: number): number {
-  return -42 + 3 * Math.sin(x * 0.05) * Math.cos(z * 0.04) + 1.5 * Math.sin(x * 0.13 + z * 0.11);
+  return -42 + 3 * Math.sin(x * 2 * K) * Math.cos(z * 2 * K) + 1.5 * Math.sin(x * 5 * K + z * 4 * K);
 }
 
 export type CatchResult = 'predator' | 'prey' | 'escape';
@@ -69,28 +87,5 @@ export function resolveCatch(mutual: boolean, roll: number): CatchResult {
   return roll < 0.5 ? 'predator' : 'escape';
 }
 
-/** How close the sub is to the edge of the zone: 0 well inside, 1 touching the wall. */
-export function edgeGlow(r: number): number {
-  const k = Math.min(1, Math.max(0, (r - (WORLD_RADIUS - 24)) / 24));
-  return k * k * (3 - 2 * k);
-}
-
-/**
- * Bounce a heading off the circular zone wall: mirror it about the wall's normal at (x, z).
- * Yaw follows the sub's convention: forward is (cos yaw, -sin yaw) in x/z.
- */
-export function bounceYaw(yaw: number, x: number, z: number): number {
-  const r = Math.hypot(x, z) || 1;
-  const nx = x / r;
-  const nz = z / r;
-  let hx = Math.cos(yaw);
-  let hz = -Math.sin(yaw);
-  const d = hx * nx + hz * nz;
-  if (d <= 0) return yaw; // already heading inwards
-  hx -= 2 * d * nx;
-  hz -= 2 * d * nz;
-  return Math.atan2(-hz, hx);
-}
-
-/** Height the sub drifts towards when nobody is steering: low, where the interesting things live. */
-export const CRUISE_ABOVE_FLOOR = 9;
+/** Height the sub sinks to when nobody is steering: just above the sea floor, where the interesting things live. */
+export const CRUISE_ABOVE_FLOOR = 2.5;

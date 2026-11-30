@@ -5,14 +5,15 @@ A gentle 3D underwater game for a three-year-old (and their grown-ups). Pilot a 
 **Play:** https://mjaquiery.github.io/jurrassic-sub/ — on an iPad, use Share → Add to Home Screen for a fullscreen, offline copy.
 
 ## How it plays
-- Pick a dive site on the start screen: Clay Bay, Coral Garden or Deep Blue (🗺️ in the corner goes back to the menu).
-- You look out from inside the sub (a little 1 m kid sits beside you for scale). Touch and hold anywhere on the window: the sub glides towards where you point. Let go and it drifts to a stop.
+- Pick a dive site on the start screen: Clay Bay (coral gardens and the classic Oxford Clay crowd), Shell Shallows (oyster beds, urchins, sharks and armoured fish) or Deep Blue (dim water, big swimmers) (🗺️ in the corner goes back to the menu).
+- You look out from inside the sub. Touch and hold the middle of the window: the sub glides towards where you point. Touch near an edge (the outer fifth on any side, including the dashboard) and it turns on the spot instead.
+- While nothing is found, the dashboard screen is a radar showing the bigger animals nearby. The three dials on the left are a compass, a tilt meter, and an action meter whose emoji (😮 chase, 💥 fight, 🌿 grazing) grows and wiggles as the nearest-to-centre hunt or graze gets closer, then pops 😋 or 💨 at the finish. The two gauges on the right show speed (forwards up, backwards down) and depth (surface at the top, sea floor at the bottom).
 - Bring a creature or plant to the middle of the screen (the dotted circle) and it shows up on the dashboard screen.
 - Press the dashboard screen to look down at it: a portrait, simple facts, who it eats and who eats it, and a pointer to the real fossils at the Oxford University Museum of Natural History.
 - Tap or bump something and it wiggles, makes a noise, and swims off.
 - Animals hunt, flee and graze on their own: a catch is either a cartoon gulp (the eaten one pops like a bubble and returns elsewhere) or a lucky escape. Plants get nibbled and grow back.
-- A glowing striped wall appears at the edge of each zone; touch it and you boing back in.
-- Let go and the sub drifts down to just above the sea floor, where the plants and most animals are.
+- No walls: each dive site is a 250 m square that repeats forever, hidden by the murky water, so you can swim in any direction as long as you like.
+- Let go and the sub slowly sinks to just above the sea floor, where the plants and most animals are, drifting gently backwards.
 - No scores, timers, failure or reading needed.
 
 ## Tech

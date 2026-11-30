@@ -24,28 +24,28 @@
       <div id="frame"></div>
       <div id="reticle"></div>
       <div id="hint">👆</div>
-      <div id="edge">🚧</div>
       <button id="mute" aria-label="Sound on or off">🔊</button>
       <button id="map" aria-label="Choose where to dive">🗺️</button>
-      <div id="kid" aria-hidden="true">
-        <svg viewBox="0 0 100 130">
-          <circle cx="28" cy="38" r="6" />
-          <circle cx="72" cy="38" r="6" />
-          <circle cx="50" cy="34" r="22" />
-          <path d="M44 14 Q50 4 58 12 Q54 16 44 14Z" />
-          <path d="M8 130 C8 84 28 66 50 66 C72 66 92 84 92 130Z" />
-        </svg>
-        <span>1 m</span>
-      </div>
       <div id="dash">
-        <div class="dials"><i></i><i></i><i></i></div>
+        <div class="dials">
+          <i class="compass" title="Compass"><b class="rose"><b class="needle"></b><span>N</span></b></i>
+          <i class="tilt" title="Tilt">
+            <svg viewBox="-50 -50 100 100" aria-hidden="true">
+              <rect x="-6" y="-26" width="16" height="14" rx="4" fill="#ff6b6b" />
+              <ellipse cx="0" cy="0" rx="34" ry="17" fill="#ffd23f" />
+              <circle cx="16" cy="-2" r="7" fill="#bfefff" />
+              <path d="M-34 0 L-44 -10 L-44 10 Z" fill="#ff6b6b" />
+            </svg>
+          </i>
+          <i class="meter" title="What's happening"><span id="meter"></span></i>
+        </div>
         <button id="screen" aria-label="Tell me more" disabled>
-          <div id="sonar"></div>
+          <div id="sonar"><i class="sweep"></i></div>
           <img id="screen-img" alt="" />
           <span id="screen-name"></span>
           <span class="more">👆</span>
         </button>
-        <div class="levers"><i></i><i></i></div>
+        <div class="levers"><i class="speed" title="Speed"></i><i class="depth" title="Depth"></i></div>
       </div>
     </div>
 

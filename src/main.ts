@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import './style.css';
 import { Sound } from './audio';
 import { spawnCreatures, type Creature } from './creatures';
-import { Ecology } from './ecology';
+import { Ecology, type Outcome } from './ecology';
 import { Fx } from './fx';
-import { bounceYaw, CRUISE_ABOVE_FLOOR, pickTarget, steerInput, seabedY, SURFACE_Y, WORLD_RADIUS, type Candidate } from './logic';
+import { CRUISE_ABOVE_FLOOR, pickTarget, steerInput, seabedY, SURFACE_Y, wrapDelta, type Candidate } from './logic';
 import { renderPortrait } from './portrait';
 import { REGIONS, type Region } from './regions';
 import { MUSEUM, SPECIES, dietLines, type Species } from './species';
@@ -82,6 +82,7 @@ scene.add(sub);
 const subState = { yaw: Math.PI / 2, pitch: 0, speed: 0, roll: 0 };
 sub.position.set(0, -30, 0);
 const MAX_SPEED = 7;
+const DRIFT_SPEED = -0.2;
 
 // ---- regions -------------------------------------------------------------------
 let world: World | undefined;
@@ -100,6 +101,10 @@ function loadRegion(r: Region) {
   creatures = spawnCreatures(r);
   for (const c of creatures) scene.add(c.obj);
   ecology = new Ecology(creatures, fx, sound, camera, sub);
+  ecology.onOutcome = showOutcome;
+  watched = null;
+  outcomeUntil = 0;
+  buildRadar();
   current = null;
   showTarget(null);
   sub.position.set(0, -30, 0);
@@ -230,10 +235,115 @@ function identify(now: number) {
   reticle.classList.toggle('lock', current !== null && lostAt === 0);
 }
 
+// ---- radar: the idle dashboard screen shows where the big animals are -----------
+const RADAR_RANGE = 60;
+const RADAR_MIN_LENGTH = 2.5;
+const radar = $('sonar');
+let blips: [Creature, HTMLElement][] = [];
+function buildRadar() {
+  for (const [, el] of blips) el.remove();
+  blips = creatures
+    .filter((c) => !c.flora && c.sp.length >= RADAR_MIN_LENGTH)
+    .map((c) => {
+      const el = document.createElement('i');
+      el.className = 'blip';
+      el.style.setProperty('--s', String(Math.min(2.2, 0.6 + c.sp.length / 8)));
+      radar.append(el);
+      return [c, el];
+    });
+}
+function updateRadar() {
+  const { yaw } = subState;
+  const [cy, sy] = [Math.cos(yaw), Math.sin(yaw)];
+  for (const [c, el] of blips) {
+    const dx = c.position.x - sub.position.x;
+    const dz = c.position.z - sub.position.z;
+    const ahead = (dx * cy - dz * sy) / RADAR_RANGE;
+    const right = (dx * sy + dz * cy) / RADAR_RANGE;
+    const on = c.obj.visible && ahead * ahead + right * right < 0.9;
+    el.hidden = !on;
+    if (on) {
+      el.style.left = `${50 + right * 50}%`;
+      el.style.top = `${50 - ahead * 50}%`;
+    }
+  }
+}
+
+// ---- dashboard gauges: speed (forward up, backward down) and depth ----------------
+const [speedGauge, depthGauge] = document.querySelectorAll<HTMLElement>('.levers i');
+function updateGauges() {
+  const s = subState.speed;
+  // Backwards drift is slow, so its half of the gauge is scaled up to stay visible.
+  const v = s >= 0 ? 0.5 - (0.5 * s) / MAX_SPEED : 0.5 + Math.min(0.5, -s);
+  speedGauge.style.setProperty('--v', v.toFixed(3));
+  const floor = seabedY(sub.position.x, sub.position.z);
+  // The sand strip fills the bottom 15% of the track, so the floor sits at 0.85.
+  depthGauge.style.setProperty('--v', ((0.85 * (SURFACE_Y - sub.position.y)) / (SURFACE_Y - floor)).toFixed(3));
+}
+
+// ---- dials: compass, tilt, and a meter for the action nearest the middle of the screen --
+const rose = document.querySelector<HTMLElement>('.compass .rose')!;
+const tiltSub = document.querySelector<SVGElement>('.tilt svg')!;
+const meter = $('meter');
+const METER_RANGE = 60;
+const OUTCOME_EMOJI: Record<Outcome, string> = { eat: '😋', escape: '💨', nibble: '😋' };
+let watched: { a: Creature; b: Creature } | null = null;
+let outcomeUntil = 0;
+let outcomeAt = 0;
+const mid = new THREE.Vector3();
+
+function showOutcome(a: Creature, b: Creature, kind: Outcome) {
+  if (!watched || ![a, b].some((c) => c === watched!.a || c === watched!.b)) return;
+  meter.textContent = OUTCOME_EMOJI[kind];
+  outcomeAt = performance.now() / 1000;
+  outcomeUntil = outcomeAt + 1.6;
+}
+
+/** Hunts and grazes going on now, picking the one whose midpoint is nearest the screen centre. */
+function pickInteraction() {
+  let best: typeof watched = null;
+  let bestD = Infinity;
+  for (const a of creatures) {
+    const b = a.target;
+    if (!b || (a.mood !== 'hunt' && a.mood !== 'graze')) continue;
+    mid.copy(a.position).add(b.position).multiplyScalar(0.5);
+    if (mid.distanceTo(sub.position) > METER_RANGE) continue;
+    mid.project(camera);
+    if (mid.z > 1 || Math.abs(mid.x) > 1.1 || Math.abs(mid.y) > 1.1) continue;
+    const d = Math.hypot(mid.x * camera.aspect, mid.y);
+    if (d < bestD) [best, bestD] = [{ a, b }, d];
+  }
+  return best;
+}
+
+function updateDials(t: number) {
+  rose.style.transform = `rotate(${subState.yaw - Math.PI / 2}rad)`;
+  tiltSub.style.transform = `rotate(${-subState.pitch}rad)`;
+  const now = performance.now() / 1000;
+  if (now < outcomeUntil) {
+    // Big, bouncy finish: pops in large then settles.
+    const k = now - outcomeAt;
+    meter.style.transform = `scale(${1.3 + 0.5 * Math.exp(-k * 4) * Math.cos(k * 18)})`;
+    meter.style.opacity = '1';
+    return;
+  }
+  watched = pickInteraction();
+  if (!watched) {
+    meter.textContent = '';
+    return;
+  }
+  const { a, b } = watched;
+  const gap = a.position.distanceTo(b.position) - (a.radius * 0.6 + b.radius * 0.4 + 1);
+  // 0 when the chase has just begun, 1 just before the catch.
+  const e = THREE.MathUtils.clamp(1 - gap / 12, 0, 1);
+  meter.textContent = b.flora ? '🌿' : b.sp.eats?.includes(a.sp.id) ? '💥' : '😮';
+  meter.style.opacity = String(0.6 + 0.4 * e);
+  meter.style.transform = `scale(${0.5 + 0.7 * e}) rotate(${Math.sin(t * (3 + 12 * e)) * (4 + 20 * e)}deg)`;
+}
+
 // ---- main loop -----------------------------------------------------------------
 const fwd = new THREE.Vector3();
 const want = new THREE.Vector3();
-let nextEdgeBump = 0;
 const nextPaint = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
 let lookDown = 0;
 let last = performance.now();
@@ -242,36 +352,23 @@ let started = false;
 function stepSub(dt: number) {
   const s = subState;
   if (touch.active) {
-    const { yaw, pitch } = steerInput(touch.x, touch.y, window.innerWidth, window.innerHeight);
+    const { yaw, pitch, thrust } = steerInput(touch.x, touch.y, window.innerWidth, window.innerHeight);
     s.yaw += yaw * 1.3 * dt;
     s.pitch = THREE.MathUtils.clamp(s.pitch + pitch * 0.9 * dt, -0.7, 0.7);
-    s.speed += (MAX_SPEED - s.speed) * Math.min(1, dt * 1.2);
+    // Touching near the screen edge turns on the spot (holding still against the drift).
+    s.speed += ((thrust ? MAX_SPEED : 0) - s.speed) * Math.min(1, dt * 1.2);
     s.roll += (yaw * 0.5 - s.roll) * Math.min(1, dt * 3);
   } else {
-    s.speed *= Math.exp(-1.1 * dt);
+    // Left alone, the sub drifts slowly backwards and sinks to just above the sea floor.
+    s.speed += (DRIFT_SPEED - s.speed) * Math.min(1, dt * 1.1);
     s.pitch *= Math.exp(-0.4 * dt);
     s.roll *= Math.exp(-3 * dt);
-    // Left alone, the sub settles down near the sea floor, where the interesting things are.
     const cruise = seabedY(sub.position.x, sub.position.z) + CRUISE_ABOVE_FLOOR;
-    sub.position.y += (cruise - sub.position.y) * Math.min(1, dt * 0.35);
+    sub.position.y += (cruise - sub.position.y) * Math.min(1, dt * 0.05);
   }
   fwd.set(Math.cos(s.pitch) * Math.cos(s.yaw), Math.sin(s.pitch), -Math.cos(s.pitch) * Math.sin(s.yaw));
   sub.position.addScaledVector(fwd, s.speed * dt);
-  sub.position.y = THREE.MathUtils.clamp(sub.position.y, seabedY(sub.position.x, sub.position.z) + 1.5, SURFACE_Y);
-  const r = Math.hypot(sub.position.x, sub.position.z);
-  if (r > WORLD_RADIUS) {
-    // The boundary wall glows as you approach; touching it bounces you back in like a rubber wall.
-    s.yaw = bounceYaw(s.yaw, sub.position.x, sub.position.z);
-    sub.position.x *= (WORLD_RADIUS - 0.5) / r;
-    sub.position.z *= (WORLD_RADIUS - 0.5) / r;
-    s.speed = Math.max(s.speed, 5);
-    s.roll += Math.random() < 0.5 ? 0.6 : -0.6;
-    if (performance.now() > nextEdgeBump) {
-      nextEdgeBump = performance.now() + 400;
-      sound.boing();
-      fx.burst(sub.position.clone().addScaledVector(fwd, -2), 6, 'bubble', 1.2);
-    }
-  }
+  sub.position.y = THREE.MathUtils.clamp(sub.position.y, seabedY(sub.position.x, sub.position.z) + 1.2, SURFACE_Y);
   sub.rotation.set(s.roll, s.yaw, s.pitch, 'XYZ');
   (sub.userData.prop as THREE.Object3D).rotation.x += dt * (4 + s.speed * 6);
 
@@ -310,6 +407,9 @@ function frame(nowMs: number) {
   if (running) {
     stepSub(dt);
     for (const c of creatures) {
+      // The sea repeats: keep everything on the copy of the tile nearest the sub.
+      c.position.x = sub.position.x + wrapDelta(c.position.x - sub.position.x);
+      c.position.z = sub.position.z + wrapDelta(c.position.z - sub.position.z);
       if (c.flora) c.obj.visible = camera.position.distanceToSquared(c.position) < PLANT_CULL * PLANT_CULL;
       c.update(dt, t);
     }
@@ -320,8 +420,10 @@ function frame(nowMs: number) {
   placeCamera(t);
   if (running) {
     identify(t);
-    const edge = world?.update(camera.position, t, sub.position) ?? 0;
-    $('edge').style.opacity = String(Math.max(0, (edge - 0.6) / 0.4));
+    world?.update(camera.position, t);
+    if (!current) updateRadar();
+    updateGauges();
+    updateDials(t);
     sound.update(subState.speed / MAX_SPEED);
   }
   renderer.render(scene, camera);

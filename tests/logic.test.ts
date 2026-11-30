@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bounceYaw, edgeGlow, pickTarget, resolveCatch, steerInput, seabedY, WORLD_RADIUS, type Candidate } from '../src/logic';
+import { pickTarget, resolveCatch, steerInput, seabedY, WORLD_SIZE, wrapDelta, type Candidate } from '../src/logic';
 import { SPECIES, dietLines } from '../src/species';
 import { REGIONS } from '../src/regions';
 import { Creature, spawnCreatures } from '../src/creatures';
@@ -35,10 +35,17 @@ describe('pickTarget', () => {
 
 describe('steerInput', () => {
   it('is neutral at the centre and turns towards the finger', () => {
-    expect(steerInput(500, 400, 1000, 800)).toEqual({ yaw: -0, pitch: -0 });
+    expect(steerInput(500, 400, 1000, 800)).toEqual({ yaw: -0, pitch: -0, thrust: true });
     expect(steerInput(1000, 400, 1000, 800).yaw).toBeLessThan(0);
     expect(steerInput(0, 400, 1000, 800).yaw).toBeGreaterThan(0);
     expect(steerInput(500, 0, 1000, 800).pitch).toBeGreaterThan(0);
+  });
+  it('turns on the spot near the screen edges', () => {
+    expect(steerInput(700, 400, 1000, 800).thrust).toBe(true);
+    expect(steerInput(900, 400, 1000, 800).thrust).toBe(false);
+    expect(steerInput(100, 400, 1000, 800).thrust).toBe(false);
+    expect(steerInput(500, 50, 1000, 800).thrust).toBe(false);
+    expect(steerInput(500, 750, 1000, 800).thrust).toBe(false);
   });
 });
 
@@ -95,22 +102,15 @@ describe('regions', () => {
   });
 });
 
-describe('boundary and catching', () => {
-  it('glows only near the edge', () => {
-    expect(edgeGlow(0)).toBe(0);
-    expect(edgeGlow(WORLD_RADIUS - 30)).toBe(0);
-    expect(edgeGlow(WORLD_RADIUS - 12)).toBeGreaterThan(0.3);
-    expect(edgeGlow(WORLD_RADIUS)).toBe(1);
+describe('wrap-around and catching', () => {
+  it('wraps around: offsets take the short way across the seam', () => {
+    expect(wrapDelta(10)).toBe(10);
+    expect(wrapDelta(WORLD_SIZE - 10)).toBeCloseTo(-10);
+    expect(wrapDelta(-WORLD_SIZE * 3 + 5)).toBeCloseTo(5);
   });
-  it('bounces off the wall back inwards', () => {
-    // Heading straight out along +x at the east wall: comes straight back.
-    expect(Math.cos(bounceYaw(0, WORLD_RADIUS, 0))).toBeCloseTo(-1);
-    // A glancing blow keeps its sideways motion but turns inwards.
-    const y = bounceYaw(-Math.PI / 4, WORLD_RADIUS, 0);
-    expect(Math.cos(y)).toBeLessThan(0);
-    expect(-Math.sin(y)).toBeCloseTo(Math.SQRT1_2);
-    // Already heading in: unchanged.
-    expect(bounceYaw(Math.PI, WORLD_RADIUS, 0)).toBe(Math.PI);
+  it('has a sea floor that joins up across the seam', () => {
+    for (const [x, z] of [[3, 7], [-40, 90], [120, -60]])
+      expect(seabedY(x + WORLD_SIZE, z - WORLD_SIZE)).toBeCloseTo(seabedY(x, z));
   });
   it('resolves catches by dice roll', () => {
     expect(resolveCatch(false, 0.2)).toBe('predator');

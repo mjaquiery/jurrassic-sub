@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { edgeGlow, seabedY, WORLD_RADIUS } from './logic';
+import { seabedY, WORLD_SIZE } from './logic';
 import type { Region } from './regions';
 
 export const WATER = 0x1f86b0;
@@ -15,38 +15,17 @@ function rng(seed: number) {
 
 const SNOW_COUNT = 500;
 const SNOW_BOX = 36;
-
-/** Hazard-stripe and bubble pattern for the zone boundary. */
-function wallTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d')!;
-  g.strokeStyle = 'rgba(255,255,255,0.7)';
-  g.lineWidth = 14;
-  for (let i = -2; i < 4; i++) {
-    g.beginPath();
-    g.moveTo(i * 64, 128);
-    g.lineTo(i * 64 + 128, 0);
-    g.stroke();
-  }
-  g.fillStyle = 'rgba(255,255,255,0.9)';
-  for (const [x, y, r] of [[30, 30, 8], [96, 84, 10], [60, 110, 6], [110, 20, 5]]) {
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(48, 5);
-  return t;
-}
+/** Light shafts ignore fog, so hide the ones further away than you could see anything else. */
+const SHAFT_CULL = 130;
+const shaftAt = new THREE.Vector3();
 
 export class World {
   private root = new THREE.Group();
   private snow: THREE.Points;
   private snowBase = new Float32Array(SNOW_COUNT * 3);
   private shafts: THREE.Mesh[] = [];
-  private wall: THREE.Mesh;
+  /** 3x3 copies of the sea-floor tile, kept centred on the sub so the floor never runs out. */
+  private tiles = new THREE.Group();
 
   constructor(
     private scene: THREE.Scene,
@@ -61,24 +40,18 @@ export class World {
     this.root.add(sun);
     scene.add(this.root);
 
-    this.addSeabed(this.root, rand);
-    this.addRocks(this.root, rand);
-    this.addShafts(this.root, rand);
-
-    this.wall = new THREE.Mesh(
-      new THREE.CylinderGeometry(WORLD_RADIUS + 1.5, WORLD_RADIUS + 1.5, 46, 96, 1, true),
-      new THREE.MeshBasicMaterial({
-        map: wallTexture(),
-        color: region.wall,
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        fog: false,
-      }),
-    );
-    this.wall.position.y = -26;
-    this.root.add(this.wall);
+    const tile = new THREE.Group();
+    this.addSeabed(tile, rand);
+    this.addRocks(tile, rand);
+    this.addShafts(tile, rand);
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++) {
+        const copy = tile.clone();
+        copy.position.set(i * WORLD_SIZE, 0, j * WORLD_SIZE);
+        this.tiles.add(copy);
+      }
+    this.tiles.traverse((o) => o.userData.shaft && this.shafts.push(o as THREE.Mesh));
+    this.root.add(this.tiles);
 
     const pos = new Float32Array(SNOW_COUNT * 3);
     for (let i = 0; i < this.snowBase.length; i++) this.snowBase[i] = rand() * SNOW_BOX * 2;
@@ -102,16 +75,25 @@ export class World {
   }
 
   private addSeabed(scene: THREE.Object3D, rand: () => number) {
-    const geo = new THREE.PlaneGeometry(340, 340, 90, 90);
+    const seg = 64;
+    const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, seg, seg);
     geo.rotateX(-Math.PI / 2);
     const p = geo.attributes.position;
     const colors = new Float32Array(p.count * 3);
     const sand = new THREE.Color(this.region.sand);
     const mud = new THREE.Color(this.region.mud);
     const c = new THREE.Color();
+    // Per-grid-point jitter, indexed modulo the grid so opposite edges of the tile match.
+    const bump = Array.from({ length: seg * seg }, () => rand() - 0.5);
+    const tint = Array.from({ length: seg * seg }, () => rand() - 0.5);
+    const k = (Math.PI * 2) / WORLD_SIZE;
+    const cell = (v: number) => Math.round((v / WORLD_SIZE + 0.5) * seg) % seg;
     for (let i = 0; i < p.count; i++) {
-      p.setY(i, seabedY(p.getX(i), p.getZ(i)) + (rand() - 0.5) * 0.5);
-      c.copy(sand).lerp(mud, 0.5 + 0.5 * Math.sin(p.getX(i) * 0.04 + p.getZ(i) * 0.06) + (rand() - 0.5) * 0.2);
+      const x = p.getX(i);
+      const z = p.getZ(i);
+      const n = cell(x) * seg + cell(z);
+      p.setY(i, seabedY(x, z) + bump[n] * 0.5);
+      c.copy(sand).lerp(mud, 0.5 + 0.5 * Math.sin(x * 2 * k + z * 3 * k) + tint[n] * 0.2);
       colors.set([c.r, c.g, c.b], i * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -126,13 +108,11 @@ export class World {
     const rocks = new THREE.InstancedMesh(
       new THREE.IcosahedronGeometry(1, 0),
       new THREE.MeshLambertMaterial({ color: 0x8793a0, flatShading: true }),
-      60,
+      110,
     );
-    for (let i = 0; i < 60; i++) {
-      const a = rand() * Math.PI * 2;
-      const r = Math.sqrt(rand()) * 120;
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
+    for (let i = 0; i < 110; i++) {
+      const x = (rand() - 0.5) * WORLD_SIZE;
+      const z = (rand() - 0.5) * WORLD_SIZE;
       const s = 0.8 + rand() * 2.5;
       q.setFromEuler(e.set(rand() * 3, rand() * 3, rand() * 3));
       rocks.setMatrixAt(i, m.compose(new THREE.Vector3(x, seabedY(x, z), z), q, new THREE.Vector3(s * 1.3, s * 0.8, s)));
@@ -159,26 +139,24 @@ export class World {
       side: THREE.DoubleSide,
       fog: false,
     });
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 14; i++) {
       const s = new THREE.Mesh(geo, material);
-      const a = rand() * Math.PI * 2;
-      const r = 15 + rand() * 70;
-      s.position.set(Math.cos(a) * r, -5, Math.sin(a) * r);
+      s.position.set((rand() - 0.5) * WORLD_SIZE, -5, (rand() - 0.5) * WORLD_SIZE);
       s.rotation.z = 0.25;
       s.userData.phase = rand() * 6;
+      s.userData.shaft = true;
       scene.add(s);
-      this.shafts.push(s);
     }
   }
 
-  /** Advances the ambience and returns how close the sub is to the boundary (0..1). */
-  update(cam: THREE.Vector3, t: number, sub: THREE.Vector3): number {
-    const edge = edgeGlow(Math.hypot(sub.x, sub.z));
-    const mat = this.wall.material as THREE.MeshBasicMaterial;
-    mat.opacity = edge * (0.5 + 0.15 * Math.sin(t * 4));
-    this.wall.visible = edge > 0.001;
-    mat.map!.offset.y = -t * 0.08;
-    for (const s of this.shafts) s.rotation.x = Math.sin(t * 0.15 + s.userData.phase) * 0.08;
+  /** Advances the ambience and keeps the tiled sea floor under the camera. */
+  update(cam: THREE.Vector3, t: number) {
+    this.tiles.position.set(Math.round(cam.x / WORLD_SIZE) * WORLD_SIZE, 0, Math.round(cam.z / WORLD_SIZE) * WORLD_SIZE);
+    for (const s of this.shafts) {
+      s.rotation.x = Math.sin(t * 0.15 + s.userData.phase) * 0.08;
+      s.getWorldPosition(shaftAt);
+      s.visible = Math.hypot(shaftAt.x - cam.x, shaftAt.z - cam.z) < SHAFT_CULL;
+    }
     const pos = this.snow.geometry.attributes.position as THREE.BufferAttribute;
     const L = SNOW_BOX * 2;
     const wrap = (v: number, c: number) => ((((v - c) % L) + L) % L) - SNOW_BOX + c;
@@ -192,6 +170,5 @@ export class World {
       );
     }
     pos.needsUpdate = true;
-    return edge;
   }
 }
